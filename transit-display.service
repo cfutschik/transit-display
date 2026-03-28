@@ -7,7 +7,7 @@ Wants=network-online.target
 Type=simple
 User=chrisfruit
 WorkingDirectory=/home/chrisfruit/src/cfutschik/transit-display
-Environment="KEY=YOUR_API_KEY_HERE"
+EnvironmentFile=/etc/transit-display/api.env
 ExecStart=/usr/bin/python3 /home/chrisfruit/src/cfutschik/transit-display/transit.py
 Restart=always
 RestartSec=10

@@ -28,7 +28,7 @@ white = graphics.Color(255, 255, 255)
 green = graphics.Color(0, 255, 0)
 red = graphics.Color(255, 0, 0)
 dusty_yellow = graphics.Color(180, 160, 80)
-orange = graphics.Color(255, 180, 0)  # Yellow-orange for countdown
+orange = graphics.Color(255, 140, 0)  # Amber orange for display
 
 
 def fetch_departures():
@@ -178,7 +178,6 @@ def draw_display(departures, canvas):
 
     if not departures:
         graphics.DrawText(canvas, font, 2, 6, red, "No data")
-        matrix.SwapOnVSync(canvas)
         return
 
     # Filter for Line 14 heading TO Mörby centrum
@@ -211,7 +210,6 @@ def draw_display(departures, canvas):
 
     if not morby_departures:
         graphics.DrawText(canvas, font, 2, 6, red, "No Line 14")
-        matrix.SwapOnVSync(canvas)
         return
 
     # Get first departure
@@ -222,7 +220,7 @@ def draw_display(departures, canvas):
     current_time = current.get("realtime", "")
 
     # Draw analog clock with tick marks in top right corner
-    draw_analog_clock(canvas, center_x=57, center_y=6, radius=4, color=orange)
+    # draw_analog_clock(canvas, center_x=57, center_y=6, radius=4, color=orange)
 
     # Line 1: "14 Morby C" - header in orange
     dest_short = (
@@ -233,12 +231,12 @@ def draw_display(departures, canvas):
     line1 = f"{line} {dest_short}"
     graphics.DrawText(canvas, font, 1, 9, orange, line1)
 
-    # Line 2: "10:30" on left, countdown on right
-    time_str = (
-        current_time.split("T")[1][:5] if "T" in current_time else current_time[:5]
-    )
+    # Line 2: Current time on left, countdown on right
+    stockholm_tz = ZoneInfo("Europe/Stockholm")
+    now = datetime.now(stockholm_tz)
+    time_str = now.strftime("%H:%M")
 
-    # Draw departure time on the left
+    # Draw current time on the left
     graphics.DrawText(canvas, font, 1, 19, orange, time_str)
 
     # Draw countdown on the right
@@ -260,18 +258,18 @@ def draw_display(departures, canvas):
         x_pos = 61 - countdown_width
         graphics.DrawText(canvas, font, x_pos, 19, orange, countdown_str)
 
-    # Line 3: "10:40  10:50" - following two departures in orange
+    # Line 3: Countdown minutes for following three departures in orange
+    # Position each countdown at fixed x coordinates
+    countdown_positions = [1, 22, 43]  # x positions for 1st, 2nd, 3rd countdowns
+
     if len(morby_departures) > 1:
-        times = []
-        for i in range(1, min(3, len(morby_departures))):
+        for idx, i in enumerate(range(1, min(4, len(morby_departures)))):
             dep_time = morby_departures[i].get("realtime", "")
-            time_str = dep_time.split("T")[1][:5] if "T" in dep_time else dep_time[:5]
-            times.append(time_str)
+            mins = calculate_minutes(dep_time)
+            if mins is not None and mins >= 0 and idx < len(countdown_positions):
+                countdown_str = f"{mins:2d}m"
+                graphics.DrawText(canvas, font, countdown_positions[idx], 29, orange, countdown_str)
 
-        times_line = "  ".join(times)
-        graphics.DrawText(canvas, font, 1, 29, orange, times_line)
-
-    matrix.SwapOnVSync(canvas)
 
 
 def main():
@@ -282,6 +280,8 @@ def main():
     last_fetch = 0
     fetch_interval = 60  # Fetch new data every 60 seconds
     display_interval = 1  # Update display every second
+
+    canvas = matrix.CreateFrameCanvas()
 
     while True:
         try:
@@ -316,8 +316,8 @@ def main():
                         print()
 
             # Update display every second with double buffering
-            canvas = matrix.CreateFrameCanvas()
             draw_display(departures, canvas)
+            canvas = matrix.SwapOnVSync(canvas)
             time.sleep(display_interval)
 
         except KeyboardInterrupt:
